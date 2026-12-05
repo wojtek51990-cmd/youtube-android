@@ -15,9 +15,9 @@ import java.util.List;
 public final class InvidiousClient {
     // Official Invidious documentation currently lists these public instances.
     private static final String[] INSTANCES = new String[] {
+            "https://yt.chocolatemoo53.com",
             "https://inv.nadeko.net",
             "https://invidious.nerdvpn.de",
-            "https://yt.chocolatemoo53.com",
             "https://invidious.tiekoetter.com"
     };
     private String preferredInstance;
