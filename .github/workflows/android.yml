@@ -1,4 +1,4 @@
-name: Android build and tests
+name: Android build and tests # API 19 TLS compatibility verification
 
 on:
   push:
