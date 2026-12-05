@@ -29,17 +29,42 @@ public final class InvidiousClient {
     }
 
     public JSONArray search(String query, String type) throws Exception {
-        return new JSONArray(request("/api/v1/search?q=" + encode(query)
+        return parseListResponse(request("/api/v1/search?q=" + encode(query)
                 + "&type=" + encode(type) + "&region=PL&hl=pl"));
     }
 
     public JSONArray trending() throws Exception {
-        return new JSONArray(request("/api/v1/trending?region=PL"));
+        return parseListResponse(request("/api/v1/trending?region=PL"));
     }
 
     public JSONArray channelVideos(String channelId) throws Exception {
-        return new JSONArray(request("/api/v1/channels/" + encode(channelId)
+        return parseListResponse(request("/api/v1/channels/" + encode(channelId)
                 + "/videos?sort_by=newest&hl=pl"));
+    }
+
+    // Invidious instances normally return a JSON array. Some compatible
+    // endpoints wrap the same list in an object such as {"videos":[...]}.
+    // Accept both forms so the UI always receives the actual video entries.
+    private static JSONArray parseListResponse(String body) throws Exception {
+        String trimmed = body == null ? "" : body.trim();
+        if (trimmed.startsWith("[")) return new JSONArray(trimmed);
+        if (trimmed.startsWith("{")) {
+            JSONObject object = new JSONObject(trimmed);
+            String[] keys = new String[] {"videos", "items", "results", "data"};
+            for (String key : keys) {
+                Object value = object.opt(key);
+                if (value instanceof JSONArray) return (JSONArray) value;
+                if (value instanceof JSONObject) {
+                    JSONObject nested = (JSONObject) value;
+                    JSONArray nestedVideos = nested.optJSONArray("videos");
+                    if (nestedVideos != null) return nestedVideos;
+                    JSONArray nestedItems = nested.optJSONArray("items");
+                    if (nestedItems != null) return nestedItems;
+                }
+            }
+            throw new IOException("Serwer zwrócił JSON, ale nie znalazłem listy filmów.");
+        }
+        throw new IOException("Serwer zwrócił nieprawidłową odpowiedź zamiast listy filmów.");
     }
 
     public JSONObject videoDetails(String videoId) throws Exception {
