@@ -83,13 +83,16 @@ jobs:
       - name: Install and launch app in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 28
+          api-level: 19
           target: default
           arch: x86
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
+            adb shell getprop ro.build.version.sdk | grep -qx '19'
             adb install app-under-test/app-debug.apk
             adb shell am start -W -n pl.wojtek.youtubelegacy/.MainActivity
             sleep 8
-            adb shell dumpsys activity activities | grep -q 'pl.wojtek.youtubelegacy'
+            adb shell pidof pl.wojtek.youtubelegacy
+            adb logcat -d -s AndroidRuntime:E | tee /tmp/android-runtime-errors.txt
+            ! grep -q 'FATAL EXCEPTION' /tmp/android-runtime-errors.txt
