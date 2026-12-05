@@ -20,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    private final InvidiousClient client = new InvidiousClient();
+    private InvidiousClient client;
     private EditText searchInput;
     private LinearLayout resultsContainer;
     private TextView statusText;
@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        client = new InvidiousClient(this);
         buildInterface();
         showTrending();
     }
