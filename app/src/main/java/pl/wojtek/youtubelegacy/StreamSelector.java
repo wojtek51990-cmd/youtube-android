@@ -13,35 +13,55 @@ public final class StreamSelector {
     public static String chooseCompatibleUrl(JSONObject details) {
         if (details == null) return null;
         JSONArray streams = details.optJSONArray("formatStreams");
-        if (streams == null || streams.length() == 0) return null;
 
         String selectedUrl = null;
-        int selectedScore = Integer.MIN_VALUE;
-        String highResolutionUrl = null;
-        int lowestHighResolutionScore = Integer.MAX_VALUE;
+        int selectedHeight = -1;
+        String fallbackMp4Url = null;
+        int fallbackMp4Height = Integer.MAX_VALUE;
 
-        for (int i = 0; i < streams.length(); i++) {
-            JSONObject stream = streams.optJSONObject(i);
-            if (stream == null) continue;
-            String url = stream.optString("url", "");
-            String type = stream.optString("type", "").toLowerCase(Locale.US);
-            if (!(url.startsWith("https://") || url.startsWith("http://"))) continue;
-            if (!type.startsWith("video/mp4")) continue;
-            if (type.contains("codecs=") && (!type.contains("avc1") || !type.contains("mp4a"))) continue;
+        if (streams != null) {
+            for (int i = 0; i < streams.length(); i++) {
+                JSONObject stream = streams.optJSONObject(i);
+                if (stream == null) continue;
 
-            int height = readHeight(stream);
-            if (height <= 0) height = 360;
-            if (height <= 480) {
-                if (height > selectedScore) {
-                    selectedScore = height;
+                String url = stream.optString("url", "");
+                String type = stream.optString("type", "").toLowerCase(Locale.US);
+                if (!isHttpUrl(url) || !type.startsWith("video/mp4")) continue;
+
+                // Android 4.4 is most reliable with a progressive H.264 + AAC MP4.
+                // Reject streams explicitly marked as video-only or with unsupported codecs.
+                if (type.contains("codecs=")) {
+                    boolean hasH264 = type.contains("avc1");
+                    boolean hasAac = type.contains("mp4a");
+                    if (!hasH264 || !hasAac) continue;
+                }
+
+                int height = readHeight(stream);
+                if (height <= 0) height = 360;
+                if (height <= 480 && height > selectedHeight) {
+                    selectedHeight = height;
                     selectedUrl = url;
                 }
-            } else if (height < lowestHighResolutionScore) {
-                lowestHighResolutionScore = height;
-                highResolutionUrl = url;
+                if (height < fallbackMp4Height) {
+                    fallbackMp4Height = height;
+                    fallbackMp4Url = url;
+                }
             }
         }
-        return selectedUrl != null ? selectedUrl : highResolutionUrl;
+
+        if (selectedUrl != null) return selectedUrl;
+        if (fallbackMp4Url != null) return fallbackMp4Url;
+
+        // Some Invidious instances provide HLS but no progressive MP4.
+        // Android's MediaPlayer on API 19 can play supported HLS playlists.
+        String hlsUrl = details.optString("hlsUrl", "");
+        if (isHttpUrl(hlsUrl)) return hlsUrl;
+
+        return null;
+    }
+
+    private static boolean isHttpUrl(String url) {
+        return url != null && (url.startsWith("https://") || url.startsWith("http://"));
     }
 
     private static int readHeight(JSONObject stream) {
