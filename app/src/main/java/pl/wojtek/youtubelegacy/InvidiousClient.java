@@ -50,6 +50,11 @@ public final class InvidiousClient {
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection) new URL(instance + path).openConnection();
+                if (connection instanceof javax.net.ssl.HttpsURLConnection) {
+                    // Android 4.4 may default to TLS 1.0; current instances require TLS 1.2.
+                    ((javax.net.ssl.HttpsURLConnection) connection)
+                            .setSSLSocketFactory(new Tls12SocketFactory());
+                }
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(7000);
                 connection.setReadTimeout(12000);
