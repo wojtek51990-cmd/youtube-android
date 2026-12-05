@@ -91,28 +91,4 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            echo "Waiting for Android 4.4 emulator (API 19)"
-            adb start-server
-            adb wait-for-device
-            adb devices -l
-            # The runner action waits for boot; verify it explicitly and report diagnostics.
-            BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\r\n ')"
-            echo "Boot completed flag: [$BOOTED]"
-            if [ "$BOOTED" != "1" ]; then
-              echo "Emulator did not finish booting. Device properties:"
-              adb shell getprop || true
-              exit 1
-            fi
-            SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r\n ')"
-            echo "Detected Android API level: [$SDK_LEVEL]"
-            if [ "$SDK_LEVEL" != "19" ]; then
-              echo "Expected API 19; full device properties follow:"
-              adb shell getprop
-              exit 1
-            fi
-            adb install -r app-under-test/app-debug.apk
-            adb shell am start -W -n pl.wojtek.youtubelegacy/.MainActivity
-            sleep 10
-            adb shell pidof pl.wojtek.youtubelegacy || adb shell ps | grep -F 'pl.wojtek.youtubelegacy'
-            adb logcat -d -s AndroidRuntime:E | tee /tmp/android-runtime-errors.txt
-            ! grep -q 'FATAL EXCEPTION' /tmp/android-runtime-errors.txt
+            sh -c 'echo "Waiting for Android 4.4 emulator (API 19)"; adb start-server; adb wait-for-device; adb devices -l; BOOTED=""; for i in $(seq 1 90); do BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r\n ")"; [ "$BOOTED" = "1" ] && break; sleep 2; done; echo "Boot completed flag: [$BOOTED]"; if [ "$BOOTED" != "1" ]; then echo "Emulator did not finish booting; properties:"; adb shell getprop || true; exit 1; fi; SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d "\r\n ")"; echo "Detected Android API level: [$SDK_LEVEL]"; if [ "$SDK_LEVEL" != "19" ]; then echo "Expected API 19; full device properties follow:"; adb shell getprop; exit 1; fi; adb install -r app-under-test/app-debug.apk && adb shell am start -W -n pl.wojtek.youtubelegacy/.MainActivity && sleep 10 && (adb shell pidof pl.wojtek.youtubelegacy || adb shell ps | grep -F pl.wojtek.youtubelegacy) && adb logcat -d -s AndroidRuntime:E > /tmp/android-runtime-errors.txt && cat /tmp/android-runtime-errors.txt && ! grep -q "FATAL EXCEPTION" /tmp/android-runtime-errors.txt'
