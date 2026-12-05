@@ -7,12 +7,17 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: youtube-android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,25 +52,13 @@ jobs:
         if: always()
         run: python3 scripts/smoke_test_invidious.py
 
-      - name: Install and launch app in Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 28
-          target: default
-          arch: x86
-          disable-animations: true
-          script: |
-            adb install app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n pl.wojtek.youtubelegacy/.MainActivity
-            sleep 8
-            adb shell dumpsys activity activities | grep -q 'pl.wojtek.youtubelegacy'
-
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: youtube-legacy-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
 
       - name: Upload test reports
         if: always()
@@ -74,3 +67,29 @@ jobs:
           name: android-test-reports
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: warn
+          retention-days: 14
+
+  emulator-smoke-test:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: youtube-legacy-debug-apk
+          path: app-under-test
+
+      - name: Install and launch app in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: default
+          arch: x86
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb install app-under-test/app-debug.apk
+            adb shell am start -W -n pl.wojtek.youtubelegacy/.MainActivity
+            sleep 8
+            adb shell dumpsys activity activities | grep -q 'pl.wojtek.youtubelegacy'
