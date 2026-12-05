@@ -91,10 +91,17 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            adb shell getprop ro.build.version.sdk | grep -qx '19'
+            adb wait-for-device
+            SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r\n ')"
+            echo "Detected Android API level: [$SDK_LEVEL]"
+            if [ "$SDK_LEVEL" != "19" ]; then
+              echo "Expected API 19; full device properties follow:"
+              adb shell getprop
+              exit 1
+            fi
             adb install app-under-test/app-debug.apk
             adb shell am start -W -n pl.wojtek.youtubelegacy/.MainActivity
-            sleep 8
-            adb shell pidof pl.wojtek.youtubelegacy
+            sleep 10
+            adb shell ps | grep -F 'pl.wojtek.youtubelegacy'
             adb logcat -d -s AndroidRuntime:E | tee /tmp/android-runtime-errors.txt
             ! grep -q 'FATAL EXCEPTION' /tmp/android-runtime-errors.txt
