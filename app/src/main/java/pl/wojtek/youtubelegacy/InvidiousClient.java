@@ -1,5 +1,6 @@
 package pl.wojtek.youtubelegacy;
 
+import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedReader;
@@ -21,6 +22,11 @@ public final class InvidiousClient {
             "https://invidious.tiekoetter.com"
     };
     private String preferredInstance;
+    private final Tls12SocketFactory tlsSocketFactory;
+
+    public InvidiousClient(Context context) {
+        tlsSocketFactory = new Tls12SocketFactory(context.getApplicationContext());
+    }
 
     public JSONArray search(String query, String type) throws Exception {
         return new JSONArray(request("/api/v1/search?q=" + encode(query)
@@ -53,7 +59,7 @@ public final class InvidiousClient {
                 if (connection instanceof javax.net.ssl.HttpsURLConnection) {
                     // Android 4.4 may default to TLS 1.0; current instances require TLS 1.2.
                     ((javax.net.ssl.HttpsURLConnection) connection)
-                            .setSSLSocketFactory(new Tls12SocketFactory());
+                            .setSSLSocketFactory(tlsSocketFactory);
                 }
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(7000);
